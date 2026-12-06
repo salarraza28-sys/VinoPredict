@@ -1,9 +1,11 @@
 import os
 import pickle
+import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
+import seaborn as sns
 from sklearn.ensemble import RandomForestClassifier
-from sklearn.metrics import accuracy_score, mean_squared_error
+from sklearn.metrics import accuracy_score, confusion_matrix, mean_squared_error
 from sklearn.model_selection import train_test_split
 
 
@@ -29,6 +31,7 @@ class WineQualityClassifier:
         self,
         data_path: str = "WineQT.csv",
         model_path: str = "wine_quality_model.pkl",
+        heatmap_path: str = "confusion_matrix_heatmap.png",
         test_size: float = 0.2,
         random_state: int = 42,
     ) -> None:
@@ -36,6 +39,7 @@ class WineQualityClassifier:
         try:
             self.data_path = data_path
             self.model_path = model_path
+            self.heatmap_path = heatmap_path
             self.test_size = test_size
             self.random_state = random_state
 
@@ -46,6 +50,7 @@ class WineQualityClassifier:
             self.X_test: pd.DataFrame | None = None
             self.y_train: pd.Series | None = None
             self.y_test: pd.Series | None = None
+            self.y_pred: np.ndarray | None = None
 
             self.model = RandomForestClassifier(
                 n_estimators=200,
@@ -120,6 +125,7 @@ class WineQualityClassifier:
                 raise ValueError("Model not trained. Call split_and_train() first.")
 
             predictions = self.model.predict(self.X_test)
+            self.y_pred = predictions
             accuracy = float(accuracy_score(self.y_test, predictions))
             mse = float(mean_squared_error(self.y_test, predictions))
             rmse = float(np.sqrt(mse))
@@ -138,6 +144,41 @@ class WineQualityClassifier:
             return self.metrics
         except Exception as exc:
             print(f"[Error - evaluate]: {exc}")
+            raise
+
+    def plot_confusion_matrix(self) -> np.ndarray:
+        """Compute the confusion matrix, print it, and save a seaborn heatmap."""
+        try:
+            if self.y_test is None or self.y_pred is None:
+                raise ValueError("Evaluation predictions not available. Call evaluate() first.")
+
+            labels = sorted(self.y_test.unique())
+            cm = confusion_matrix(self.y_test, self.y_pred, labels=labels)
+
+            print("--- Confusion Matrix ---")
+            print(cm)
+            print("------------------------\n")
+
+            plt.figure(figsize=(8, 6))
+            sns.heatmap(
+                cm,
+                annot=True,
+                fmt="d",
+                cmap="YlOrRd",
+                xticklabels=labels,
+                yticklabels=labels,
+            )
+            plt.title("VinoPredict — Wine Quality Confusion Matrix")
+            plt.xlabel("Predicted Quality")
+            plt.ylabel("Actual Quality")
+            plt.tight_layout()
+            plt.savefig(self.heatmap_path, dpi=150)
+            plt.close()
+
+            print(f"[Confusion Matrix] Saved heatmap to '{self.heatmap_path}'.")
+            return cm
+        except Exception as exc:
+            print(f"[Error - plot_confusion_matrix]: {exc}")
             raise
 
     def save_model(self) -> str:
@@ -198,6 +239,7 @@ if __name__ == "__main__":
         classifier.load_and_clean_data()
         classifier.split_and_train()
         classifier.evaluate()
+        classifier.plot_confusion_matrix()
         classifier.save_model()
         classifier.load_and_predict()
     except Exception as error:
