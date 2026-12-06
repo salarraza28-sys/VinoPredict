@@ -4,8 +4,6 @@ import pickle
 from http.server import BaseHTTPRequestHandler, HTTPServer
 import pandas as pd
 
-from main import WineQualityClassifier
-
 
 class VinoPredictService:
     """Object-oriented service encapsulating model loading and prediction logic."""
@@ -23,8 +21,8 @@ class VinoPredictService:
             self.metadata_path = metadata_path
             self.heatmap_path = heatmap_path
             self.template_path = template_path
-            self.feature_columns = WineQualityClassifier.FEATURE_COLUMNS
             self.model = self.load_model()
+            self.feature_columns = list(self.model.feature_names_in_)
             self.metadata = self.load_metadata()
         except Exception as exc:
             raise RuntimeError(f"Failed to initialize VinoPredictService: {exc}") from exc

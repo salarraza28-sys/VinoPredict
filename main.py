@@ -25,21 +25,6 @@ from sklearn.tree import DecisionTreeClassifier
 class WineQualityClassifier:
     """End-to-end Wine Quality Classification pipeline matching wine.ipynb in OOP."""
 
-    FEATURE_COLUMNS = [
-        "fixed acidity",
-        "volatile acidity",
-        "citric acid",
-        "residual sugar",
-        "chlorides",
-        "free sulfur dioxide",
-        "total sulfur dioxide",
-        "density",
-        "pH",
-        "sulphates",
-        "alcohol",
-    ]
-    TARGET_COLUMN = "quality"
-
     def __init__(
         self,
         data_path: str = "WineQT.csv",
@@ -62,6 +47,8 @@ class WineQualityClassifier:
             self.clean_df: pd.DataFrame | None = None
             self.X: pd.DataFrame | None = None
             self.y: pd.Series | None = None
+            self.feature_columns: list[str] = []
+            self.target_column: str = ""
 
             self.X_train: pd.DataFrame | None = None
             self.X_test: pd.DataFrame | None = None
@@ -106,10 +93,12 @@ class WineQualityClassifier:
             self.df = df.dropna().reset_index(drop=True)
             self.X = self.df.iloc[:, :-1]
             self.y = self.df.iloc[:, -1]
+            self.feature_columns = list(self.X.columns)
+            self.target_column = str(self.df.columns[-1])
 
             print(
                 f"\n[Load & Clean] Loaded {len(self.df)} rows and {self.df.shape[1]} columns "
-                f"({self.X.shape[1]} features + '{self.TARGET_COLUMN}')."
+                f"({self.X.shape[1]} features + '{self.target_column}')."
             )
             return self.df
         except Exception as exc:
@@ -122,7 +111,7 @@ class WineQualityClassifier:
             if self.df is None:
                 raise ValueError("Data not loaded. Call load_and_clean_data() first.")
 
-            features = self.df.columns.drop(self.TARGET_COLUMN)
+            features = self.df.columns.drop(self.target_column)
             z_scores = np.abs(stats.zscore(self.df[features]))
             self.clean_df = self.df[(z_scores < 3).all(axis=1)].reset_index(drop=True)
 
@@ -139,8 +128,8 @@ class WineQualityClassifier:
             print(f"Dataset shape after removing outliers: {self.clean_df.shape}")
             print(f"Removed {removed_rows} outlier rows ({removed_pct:.2f}% of data).")
 
-            X_clean = self.clean_df.drop(self.TARGET_COLUMN, axis=1)
-            y_clean = self.clean_df[self.TARGET_COLUMN]
+            X_clean = self.clean_df.drop(self.target_column, axis=1)
+            y_clean = self.clean_df[self.target_column]
 
             X_train_c, X_test_c, self.y_train_clean, self.y_test_clean = train_test_split(
                 X_clean,
@@ -408,6 +397,12 @@ class WineQualityClassifier:
             with open(self.model_path, "rb") as file:
                 loaded_model = pickle.load(file)
 
+            cols = (
+                list(loaded_model.feature_names_in_)
+                if hasattr(loaded_model, "feature_names_in_")
+                else self.feature_columns
+            )
+
             if sample_inputs is None:
                 sample_df = pd.DataFrame(
                     [
@@ -415,12 +410,12 @@ class WineQualityClassifier:
                         [7.8, 0.58, 0.02, 2.0, 0.073, 9.0, 18.0, 0.9968, 3.36, 0.57, 9.5],
                         [8.5, 0.28, 0.56, 1.8, 0.092, 35.0, 103.0, 0.9969, 3.30, 0.75, 10.5],
                     ],
-                    columns=self.FEATURE_COLUMNS,
+                    columns=cols,
                 )
             elif isinstance(sample_inputs, pd.DataFrame):
-                sample_df = sample_inputs[self.FEATURE_COLUMNS]
+                sample_df = sample_inputs[cols]
             else:
-                sample_df = pd.DataFrame(sample_inputs, columns=self.FEATURE_COLUMNS)
+                sample_df = pd.DataFrame(sample_inputs, columns=cols)
 
             predictions = loaded_model.predict(sample_df)
 
