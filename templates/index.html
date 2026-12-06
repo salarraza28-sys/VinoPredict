@@ -1,0 +1,437 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>VinoPredict — Wine Quality Classifier</title>
+  <style>
+    :root {
+      --bg: #0f0a0d;
+      --card: rgba(28, 16, 22, 0.85);
+      --border: rgba(212, 163, 180, 0.16);
+      --accent: #9b2335;
+      --accent-glow: #c93b52;
+      --gold: #e0b873;
+      --text: #f5eff2;
+      --muted: #b5a3ab;
+      --success: #4ade80;
+      --error: #f87171;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+      background:
+        radial-gradient(circle at 15% 15%, rgba(155, 35, 53, 0.28), transparent 42%),
+        radial-gradient(circle at 85% 80%, rgba(224, 184, 115, 0.12), transparent 45%),
+        var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      padding: 2rem 1.25rem 3rem;
+      line-height: 1.5;
+    }
+
+    .container {
+      max-width: 1120px;
+      margin: 0 auto;
+    }
+
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 1rem;
+      margin-bottom: 2rem;
+      padding-bottom: 1.25rem;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .brand h1 {
+      font-size: 2rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      background: linear-gradient(135deg, #fff 0%, var(--gold) 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .brand p {
+      color: var(--muted);
+      font-size: 0.95rem;
+      margin-top: 0.25rem;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      padding: 0.45rem 0.9rem;
+      border-radius: 999px;
+      background: rgba(155, 35, 53, 0.2);
+      border: 1px solid rgba(201, 59, 82, 0.4);
+      font-size: 0.85rem;
+      color: #ffd7de;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: 1.45fr 1fr;
+      gap: 1.5rem;
+      align-items: start;
+    }
+
+    @media (max-width: 880px) {
+      .grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 1.5rem;
+      backdrop-filter: blur(12px);
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.35);
+    }
+
+    .card-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 0.75rem;
+      margin-bottom: 1.25rem;
+    }
+
+    .card-title {
+      font-size: 1.15rem;
+      font-weight: 600;
+      color: var(--gold);
+    }
+
+    .presets {
+      display: flex;
+      gap: 0.5rem;
+      flex-wrap: wrap;
+    }
+
+    .preset-btn {
+      background: rgba(255, 255, 255, 0.06);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 0.35rem 0.7rem;
+      font-size: 0.8rem;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+
+    .preset-btn:hover {
+      background: rgba(155, 35, 53, 0.35);
+      border-color: var(--accent-glow);
+    }
+
+    .form-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+      gap: 1rem;
+    }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 0.35rem;
+    }
+
+    .field label {
+      font-size: 0.82rem;
+      color: var(--muted);
+      text-transform: capitalize;
+    }
+
+    .field input {
+      background: rgba(10, 6, 8, 0.75);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 0.6rem 0.75rem;
+      color: var(--text);
+      font-size: 0.95rem;
+      outline: none;
+      transition: border-color 0.2s ease;
+    }
+
+    .field input:focus {
+      border-color: var(--accent-glow);
+    }
+
+    .submit-btn {
+      margin-top: 1.4rem;
+      width: 100%;
+      padding: 0.9rem 1.25rem;
+      border: none;
+      border-radius: 12px;
+      background: linear-gradient(135deg, var(--accent) 0%, var(--accent-glow) 100%);
+      color: #fff;
+      font-size: 1rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: transform 0.15s ease, box-shadow 0.2s ease;
+      box-shadow: 0 8px 24px rgba(155, 35, 53, 0.35);
+    }
+
+    .submit-btn:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 12px 28px rgba(201, 59, 82, 0.45);
+    }
+
+    .submit-btn:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+      transform: none;
+    }
+
+    .result-box {
+      text-align: center;
+      padding: 1.5rem 1rem;
+      border-radius: 12px;
+      background: rgba(12, 7, 10, 0.65);
+      border: 1px solid var(--border);
+      margin-bottom: 1.25rem;
+    }
+
+    .score {
+      font-size: 3.5rem;
+      font-weight: 800;
+      line-height: 1.1;
+      color: var(--gold);
+    }
+
+    .score-label {
+      font-size: 0.9rem;
+      color: var(--muted);
+      margin-top: 0.25rem;
+    }
+
+    .tier {
+      display: inline-block;
+      margin-top: 0.75rem;
+      padding: 0.35rem 0.9rem;
+      border-radius: 999px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      background: rgba(224, 184, 115, 0.16);
+      color: var(--gold);
+      border: 1px solid rgba(224, 184, 115, 0.35);
+    }
+
+    .probs {
+      display: flex;
+      flex-direction: column;
+      gap: 0.6rem;
+    }
+
+    .prob-row {
+      display: grid;
+      grid-template-columns: 70px 1fr 48px;
+      align-items: center;
+      gap: 0.65rem;
+      font-size: 0.84rem;
+    }
+
+    .bar-track {
+      height: 8px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.08);
+      overflow: hidden;
+    }
+
+    .bar-fill {
+      height: 100%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, var(--accent), var(--gold));
+      transition: width 0.35s ease;
+    }
+
+    .error-msg {
+      margin-top: 1rem;
+      padding: 0.75rem 1rem;
+      border-radius: 10px;
+      background: rgba(248, 113, 113, 0.12);
+      border: 1px solid rgba(248, 113, 113, 0.35);
+      color: var(--error);
+      font-size: 0.9rem;
+      display: none;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div class="brand">
+        <h1>VinoPredict</h1>
+        <p>Random Forest Wine Quality Classification &amp; Physicochemical Analyzer</p>
+      </div>
+      <div class="badge" id="modelStatus">Loading model status...</div>
+    </header>
+
+    <div class="grid">
+      <section class="card">
+        <div class="card-header">
+          <h2 class="card-title">Wine Chemical Profile</h2>
+          <div class="presets">
+            <button type="button" class="preset-btn" onclick="applyPreset('standard')">Standard Red</button>
+            <button type="button" class="preset-btn" onclick="applyPreset('premium')">Premium Reserve</button>
+            <button type="button" class="preset-btn" onclick="applyPreset('light')">Light &amp; Crisp</button>
+          </div>
+        </div>
+
+        <form id="predictForm">
+          <div class="form-grid" id="inputFields"></div>
+          <button type="submit" class="submit-btn" id="submitBtn">Predict Wine Quality</button>
+        </form>
+        <div class="error-msg" id="errorBox"></div>
+      </section>
+
+      <aside class="card">
+        <div class="card-header">
+          <h2 class="card-title">Prediction Result</h2>
+        </div>
+
+        <div class="result-box">
+          <div class="score" id="predictedScore">—</div>
+          <div class="score-label">Predicted Quality Score (Scale 3–8)</div>
+          <div class="tier" id="qualityTier">Awaiting input</div>
+        </div>
+
+        <h3 style="font-size: 0.92rem; color: var(--muted); margin-bottom: 0.75rem;">
+          Class Probability Breakdown
+        </h3>
+        <div class="probs" id="probBars">
+          <p style="color: var(--muted); font-size: 0.85rem;">
+            Submit chemical measurements to view class confidence.
+          </p>
+        </div>
+      </aside>
+    </div>
+  </div>
+
+  <script>
+    const FEATURES = [
+      { key: "fixed acidity", defaultVal: 7.4, step: "0.1" },
+      { key: "volatile acidity", defaultVal: 0.7, step: "0.01" },
+      { key: "citric acid", defaultVal: 0.0, step: "0.01" },
+      { key: "residual sugar", defaultVal: 1.9, step: "0.1" },
+      { key: "chlorides", defaultVal: 0.076, step: "0.001" },
+      { key: "free sulfur dioxide", defaultVal: 11.0, step: "1" },
+      { key: "total sulfur dioxide", defaultVal: 34.0, step: "1" },
+      { key: "density", defaultVal: 0.9978, step: "0.0001" },
+      { key: "pH", defaultVal: 3.51, step: "0.01" },
+      { key: "sulphates", defaultVal: 0.56, step: "0.01" },
+      { key: "alcohol", defaultVal: 9.4, step: "0.1" }
+    ];
+
+    const PRESETS = {
+      standard: [7.4, 0.70, 0.00, 1.9, 0.076, 11.0, 34.0, 0.9978, 3.51, 0.56, 9.4],
+      premium: [8.9, 0.29, 0.45, 2.2, 0.065, 16.0, 38.0, 0.9958, 3.28, 0.82, 12.6],
+      light: [6.6, 0.52, 0.08, 2.4, 0.070, 29.0, 60.0, 0.9952, 3.42, 0.60, 10.8]
+    };
+
+    function renderInputs() {
+      const container = document.getElementById("inputFields");
+      container.innerHTML = FEATURES.map((f) => `
+        <div class="field">
+          <label for="${f.key}">${f.key}</label>
+          <input
+            type="number"
+            id="${f.key}"
+            name="${f.key}"
+            step="${f.step}"
+            value="${f.defaultVal}"
+            required
+          />
+        </div>
+      `).join("");
+    }
+
+    function applyPreset(name) {
+      const values = PRESETS[name];
+      if (!values) return;
+      FEATURES.forEach((f, idx) => {
+        const el = document.getElementById(f.key);
+        if (el) el.value = values[idx];
+      });
+    }
+
+    async function loadStatus() {
+      const badge = document.getElementById("modelStatus");
+      try {
+        const res = await fetch("/api/info");
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || "Unable to load model info");
+        badge.textContent = `Model Ready • ${data.model_type} (${data.classes.length} classes)`;
+      } catch (err) {
+        badge.textContent = "Model Not Ready";
+      }
+    }
+
+    document.getElementById("predictForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const errorBox = document.getElementById("errorBox");
+      const submitBtn = document.getElementById("submitBtn");
+      errorBox.style.display = "none";
+      submitBtn.disabled = true;
+      submitBtn.textContent = "Analyzing...";
+
+      try {
+        const payload = {};
+        FEATURES.forEach((f) => {
+          payload[f.key] = parseFloat(document.getElementById(f.key).value);
+        });
+
+        const res = await fetch("/api/predict", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload)
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          throw new Error(data.error || "Prediction request failed.");
+        }
+
+        document.getElementById("predictedScore").textContent = data.prediction;
+        document.getElementById("qualityTier").textContent = data.tier;
+
+        const probContainer = document.getElementById("probBars");
+        probContainer.innerHTML = data.probabilities.map((item) => {
+          const pct = (item.probability * 100).toFixed(1);
+          return `
+            <div class="prob-row">
+              <span>Quality ${item.quality}</span>
+              <div class="bar-track">
+                <div class="bar-fill" style="width: ${pct}%"></div>
+              </div>
+              <span style="text-align: right; color: var(--muted);">${pct}%</span>
+            </div>
+          `;
+        }).join("");
+      } catch (err) {
+        errorBox.textContent = err.message;
+        errorBox.style.display = "block";
+      } finally {
+        submitBtn.disabled = false;
+        submitBtn.textContent = "Predict Wine Quality";
+      }
+    });
+
+    renderInputs();
+    loadStatus();
+  </script>
+</body>
+</html>

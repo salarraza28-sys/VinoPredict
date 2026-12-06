@@ -1,0 +1,197 @@
+import json
+import os
+import pickle
+from http.server import BaseHTTPRequestHandler, HTTPServer
+import pandas as pd
+
+from main import WineQualityClassifier
+
+
+class VinoPredictService:
+    """Object-oriented service encapsulating model loading and prediction logic."""
+
+    def __init__(
+        self,
+        model_path: str = "wine_quality_model.pkl",
+        template_path: str = os.path.join("templates", "index.html"),
+    ) -> None:
+        """Initialize paths and load the trained pickle model."""
+        try:
+            self.model_path = model_path
+            self.template_path = template_path
+            self.feature_columns = WineQualityClassifier.FEATURE_COLUMNS
+            self.model = self.load_model()
+        except Exception as exc:
+            raise RuntimeError(f"Failed to initialize VinoPredictService: {exc}") from exc
+
+    def load_model(self):
+        """Load the trained RandomForestClassifier from disk."""
+        try:
+            if not os.path.exists(self.model_path):
+                raise FileNotFoundError(
+                    f"Model file '{self.model_path}' not found. Run 'python main.py' first."
+                )
+            with open(self.model_path, "rb") as file:
+                return pickle.load(file)
+        except Exception as exc:
+            print(f"[Error - load_model]: {exc}")
+            raise
+
+    def get_index_html(self) -> bytes:
+        """Read and return the HTML frontend bytes."""
+        try:
+            if not os.path.exists(self.template_path):
+                raise FileNotFoundError(f"Template not found at '{self.template_path}'.")
+            with open(self.template_path, "rb") as file:
+                return file.read()
+        except Exception as exc:
+            print(f"[Error - get_index_html]: {exc}")
+            raise
+
+    def get_model_info(self) -> dict:
+        """Return metadata about the loaded classification model."""
+        try:
+            return {
+                "model_type": type(self.model).__name__,
+                "features": self.feature_columns,
+                "classes": [int(c) for c in self.model.classes_],
+            }
+        except Exception as exc:
+            print(f"[Error - get_model_info]: {exc}")
+            raise
+
+    @staticmethod
+    def classify_tier(score: int) -> str:
+        """Map numeric quality score to a human-readable quality tier."""
+        try:
+            if score >= 7:
+                return "Premium Quality"
+            if score == 6:
+                return "Good Quality"
+            if score == 5:
+                return "Average Quality"
+            return "Below Average Quality"
+        except Exception as exc:
+            print(f"[Error - classify_tier]: {exc}")
+            return "Unknown"
+
+    def predict(self, payload: dict) -> dict:
+        """Validate input features and return predicted wine quality and probabilities."""
+        try:
+            row = []
+            for col in self.feature_columns:
+                if col not in payload:
+                    raise ValueError(f"Missing required feature: '{col}'")
+                row.append(float(payload[col]))
+
+            input_df = pd.DataFrame([row], columns=self.feature_columns)
+            prediction = int(self.model.predict(input_df)[0])
+            proba_values = self.model.predict_proba(input_df)[0]
+
+            probabilities = [
+                {"quality": int(cls), "probability": float(prob)}
+                for cls, prob in zip(self.model.classes_, proba_values)
+            ]
+
+            return {
+                "prediction": prediction,
+                "tier": self.classify_tier(prediction),
+                "probabilities": probabilities,
+            }
+        except Exception as exc:
+            print(f"[Error - predict]: {exc}")
+            raise
+
+
+class VinoRequestHandler(BaseHTTPRequestHandler):
+    """HTTP request handler delegating requests to VinoPredictService."""
+
+    service: VinoPredictService | None = None
+
+    def _send_json(self, status_code: int, payload: dict) -> None:
+        """Serialize a dictionary as JSON and send the HTTP response."""
+        try:
+            body = json.dumps(payload).encode("utf-8")
+            self.send_response(status_code)
+            self.send_header("Content-Type", "application/json; charset=utf-8")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+        except Exception as exc:
+            print(f"[Error - _send_json]: {exc}")
+
+    def do_GET(self) -> None:
+        """Serve the HTML frontend and model metadata API."""
+        try:
+            if self.service is None:
+                raise RuntimeError("VinoPredictService is not initialized.")
+
+            if self.path == "/":
+                html = self.service.get_index_html()
+                self.send_response(200)
+                self.send_header("Content-Type", "text/html; charset=utf-8")
+                self.send_header("Content-Length", str(len(html)))
+                self.end_headers()
+                self.wfile.write(html)
+            elif self.path == "/api/info":
+                self._send_json(200, self.service.get_model_info())
+            else:
+                self._send_json(404, {"error": "Endpoint not found."})
+        except Exception as exc:
+            self._send_json(500, {"error": str(exc)})
+
+    def do_POST(self) -> None:
+        """Handle prediction requests at /api/predict."""
+        try:
+            if self.service is None:
+                raise RuntimeError("VinoPredictService is not initialized.")
+
+            if self.path != "/api/predict":
+                self._send_json(404, {"error": "Endpoint not found."})
+                return
+
+            content_length = int(self.headers.get("Content-Length", 0))
+            raw_body = self.rfile.read(content_length)
+            payload = json.loads(raw_body.decode("utf-8"))
+            result = self.service.predict(payload)
+            self._send_json(200, result)
+        except ValueError as exc:
+            self._send_json(400, {"error": str(exc)})
+        except Exception as exc:
+            self._send_json(500, {"error": str(exc)})
+
+
+class VinoPredictWebApp:
+    """Web application runner for the VinoPredict frontend."""
+
+    def __init__(self, host: str = "127.0.0.1", port: int = 8000) -> None:
+        """Configure server host, port, and backing prediction service."""
+        try:
+            self.host = host
+            self.port = port
+            self.service = VinoPredictService()
+            VinoRequestHandler.service = self.service
+            self.server = HTTPServer((self.host, self.port), VinoRequestHandler)
+        except Exception as exc:
+            raise RuntimeError(f"Failed to initialize VinoPredictWebApp: {exc}") from exc
+
+    def run(self) -> None:
+        """Start the HTTP server."""
+        try:
+            print(f"VinoPredict frontend running at http://{self.host}:{self.port}")
+            self.server.serve_forever()
+        except KeyboardInterrupt:
+            print("\nShutting down VinoPredict server...")
+        except Exception as exc:
+            print(f"[Error - run]: {exc}")
+            raise
+        finally:
+            self.server.server_close()
+
+
+if __name__ == "__main__":
+    try:
+        app = VinoPredictWebApp()
+        app.run()
+    except Exception as error:
+        print(f"Failed to start VinoPredictWebApp: {error}")
