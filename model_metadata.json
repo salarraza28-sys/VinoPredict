@@ -1,0 +1,78 @@
+{
+  "best_model": "Random Forest",
+  "metrics": {
+    "train": {
+      "accuracy": 1.0,
+      "mse": 0.0,
+      "rmse": 0.0
+    },
+    "test": {
+      "accuracy": 0.7030567685589519,
+      "mse": 0.37554585152838427,
+      "rmse": 0.6128179595347906
+    }
+  },
+  "outlier_summary": {
+    "original_rows": 1143,
+    "cleaned_rows": 1046,
+    "removed_rows": 97,
+    "removed_percent": 8.49
+  },
+  "comparison": [
+    {
+      "Model": "Random Forest",
+      "Accuracy (Original Data)": 0.7030567685589519,
+      "Accuracy (Cleaned & Scaled)": 0.6714285714285714,
+      "Best Accuracy": 0.7030567685589519
+    },
+    {
+      "Model": "Extra Trees",
+      "Accuracy (Original Data)": 0.6986899563318777,
+      "Accuracy (Cleaned & Scaled)": 0.6619047619047619,
+      "Best Accuracy": 0.6986899563318777
+    },
+    {
+      "Model": "Gradient Boosting",
+      "Accuracy (Original Data)": 0.6943231441048034,
+      "Accuracy (Cleaned & Scaled)": 0.6238095238095238,
+      "Best Accuracy": 0.6943231441048034
+    },
+    {
+      "Model": "Support Vector Machine (SVC)",
+      "Accuracy (Original Data)": 0.5633187772925764,
+      "Accuracy (Cleaned & Scaled)": 0.6523809523809524,
+      "Best Accuracy": 0.6523809523809524
+    },
+    {
+      "Model": "Logistic Regression",
+      "Accuracy (Original Data)": 0.6462882096069869,
+      "Accuracy (Cleaned & Scaled)": 0.6428571428571429,
+      "Best Accuracy": 0.6462882096069869
+    },
+    {
+      "Model": "Gaussian Naive Bayes",
+      "Accuracy (Original Data)": 0.5807860262008734,
+      "Accuracy (Cleaned & Scaled)": 0.5904761904761905,
+      "Best Accuracy": 0.5904761904761905
+    },
+    {
+      "Model": "K-Nearest Neighbors",
+      "Accuracy (Original Data)": 0.5152838427947598,
+      "Accuracy (Cleaned & Scaled)": 0.5619047619047619,
+      "Best Accuracy": 0.5619047619047619
+    },
+    {
+      "Model": "Decision Tree",
+      "Accuracy (Original Data)": 0.5283842794759825,
+      "Accuracy (Cleaned & Scaled)": 0.5476190476190477,
+      "Best Accuracy": 0.5476190476190477
+    },
+    {
+      "Model": "AdaBoost",
+      "Accuracy (Original Data)": 0.5240174672489083,
+      "Accuracy (Cleaned & Scaled)": 0.5238095238095238,
+      "Best Accuracy": 0.5240174672489083
+    }
+  ],
+  "heatmap_path": "confusion_matrix_heatmap.png"
+}

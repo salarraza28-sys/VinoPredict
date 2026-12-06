@@ -13,16 +13,45 @@ class VinoPredictService:
     def __init__(
         self,
         model_path: str = "wine_quality_model.pkl",
+        metadata_path: str = "model_metadata.json",
+        heatmap_path: str = "confusion_matrix_heatmap.png",
         template_path: str = os.path.join("templates", "index.html"),
     ) -> None:
-        """Initialize paths and load the trained pickle model."""
+        """Initialize paths and load the trained pickle model and metadata."""
         try:
             self.model_path = model_path
+            self.metadata_path = metadata_path
+            self.heatmap_path = heatmap_path
             self.template_path = template_path
             self.feature_columns = WineQualityClassifier.FEATURE_COLUMNS
             self.model = self.load_model()
+            self.metadata = self.load_metadata()
         except Exception as exc:
             raise RuntimeError(f"Failed to initialize VinoPredictService: {exc}") from exc
+
+    def load_metadata(self) -> dict:
+        """Load evaluation metrics, outlier summary, and model comparison metadata."""
+        try:
+            if not os.path.exists(self.metadata_path):
+                return {}
+            with open(self.metadata_path, "r", encoding="utf-8") as file:
+                return json.load(file)
+        except Exception as exc:
+            print(f"[Error - load_metadata]: {exc}")
+            return {}
+
+    def get_heatmap_bytes(self) -> bytes:
+        """Read and return the saved confusion matrix heatmap PNG bytes."""
+        try:
+            if not os.path.exists(self.heatmap_path):
+                raise FileNotFoundError(
+                    f"Heatmap not found at '{self.heatmap_path}'. Run 'python main.py' first."
+                )
+            with open(self.heatmap_path, "rb") as file:
+                return file.read()
+        except Exception as exc:
+            print(f"[Error - get_heatmap_bytes]: {exc}")
+            raise
 
     def load_model(self):
         """Load the trained RandomForestClassifier from disk."""
@@ -49,12 +78,15 @@ class VinoPredictService:
             raise
 
     def get_model_info(self) -> dict:
-        """Return metadata about the loaded classification model."""
+        """Return metadata about the loaded classification model and benchmark results."""
         try:
             return {
                 "model_type": type(self.model).__name__,
                 "features": self.feature_columns,
                 "classes": [int(c) for c in self.model.classes_],
+                "metrics": self.metadata.get("metrics", {}),
+                "outlier_summary": self.metadata.get("outlier_summary", {}),
+                "comparison": self.metadata.get("comparison", []),
             }
         except Exception as exc:
             print(f"[Error - get_model_info]: {exc}")
@@ -135,6 +167,13 @@ class VinoRequestHandler(BaseHTTPRequestHandler):
                 self.wfile.write(html)
             elif self.path == "/api/info":
                 self._send_json(200, self.service.get_model_info())
+            elif self.path == "/api/heatmap":
+                img = self.service.get_heatmap_bytes()
+                self.send_response(200)
+                self.send_header("Content-Type", "image/png")
+                self.send_header("Content-Length", str(len(img)))
+                self.end_headers()
+                self.wfile.write(img)
             else:
                 self._send_json(404, {"error": "Endpoint not found."})
         except Exception as exc:
