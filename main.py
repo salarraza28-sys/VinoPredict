@@ -50,13 +50,14 @@ class WineQualityClassifier:
             self.X_test: pd.DataFrame | None = None
             self.y_train: pd.Series | None = None
             self.y_test: pd.Series | None = None
-            self.y_pred: np.ndarray | None = None
+            self.y_train_pred: np.ndarray | None = None
+            self.y_test_pred: np.ndarray | None = None
 
             self.model = RandomForestClassifier(
                 n_estimators=200,
                 random_state=self.random_state,
             )
-            self.metrics: dict[str, float] = {}
+            self.metrics: dict[str, dict[str, float]] = {}
         except Exception as exc:
             raise RuntimeError(f"Failed to initialize WineQualityClassifier: {exc}") from exc
 
@@ -118,65 +119,94 @@ class WineQualityClassifier:
             print(f"[Error - split_and_train]: {exc}")
             raise
 
-    def evaluate(self) -> dict[str, float]:
-        """Evaluate the trained model and print Accuracy, MSE, and RMSE."""
+    @staticmethod
+    def _compute_metrics(y_true: pd.Series, y_pred: np.ndarray) -> dict[str, float]:
+        """Compute accuracy, MSE, and RMSE for a given split."""
         try:
-            if self.X_test is None or self.y_test is None:
+            accuracy = float(accuracy_score(y_true, y_pred))
+            mse = float(mean_squared_error(y_true, y_pred))
+            rmse = float(np.sqrt(mse))
+            return {"accuracy": accuracy, "mse": mse, "rmse": rmse}
+        except Exception as exc:
+            print(f"[Error - _compute_metrics]: {exc}")
+            raise
+
+    def evaluate(self) -> dict[str, dict[str, float]]:
+        """Evaluate the trained model on both train and test sets."""
+        try:
+            if (
+                self.X_train is None
+                or self.y_train is None
+                or self.X_test is None
+                or self.y_test is None
+            ):
                 raise ValueError("Model not trained. Call split_and_train() first.")
 
-            predictions = self.model.predict(self.X_test)
-            self.y_pred = predictions
-            accuracy = float(accuracy_score(self.y_test, predictions))
-            mse = float(mean_squared_error(self.y_test, predictions))
-            rmse = float(np.sqrt(mse))
+            self.y_train_pred = self.model.predict(self.X_train)
+            self.y_test_pred = self.model.predict(self.X_test)
 
-            self.metrics = {
-                "accuracy": accuracy,
-                "mse": mse,
-                "rmse": rmse,
-            }
+            train_metrics = self._compute_metrics(self.y_train, self.y_train_pred)
+            test_metrics = self._compute_metrics(self.y_test, self.y_test_pred)
+            self.metrics = {"train": train_metrics, "test": test_metrics}
 
             print("\n--- Model Evaluation ---")
-            print(f"Accuracy : {accuracy:.4f} ({accuracy * 100:.2f}%)")
-            print(f"MSE Loss : {mse:.4f}")
-            print(f"RMSE Loss: {rmse:.4f}")
+            for split_name, m in self.metrics.items():
+                print(
+                    f"[{split_name.upper()}] Accuracy: {m['accuracy']:.4f} ({m['accuracy'] * 100:.2f}%) | "
+                    f"MSE: {m['mse']:.4f} | RMSE: {m['rmse']:.4f}"
+                )
             print("------------------------\n")
             return self.metrics
         except Exception as exc:
             print(f"[Error - evaluate]: {exc}")
             raise
 
-    def plot_confusion_matrix(self) -> np.ndarray:
-        """Compute the confusion matrix, print it, and save a seaborn heatmap."""
+    def plot_confusion_matrix(self) -> dict[str, np.ndarray]:
+        """Compute train & test confusion matrices, print them, and save side-by-side heatmaps."""
         try:
-            if self.y_test is None or self.y_pred is None:
+            if (
+                self.y_train is None
+                or self.y_test is None
+                or self.y_train_pred is None
+                or self.y_test_pred is None
+            ):
                 raise ValueError("Evaluation predictions not available. Call evaluate() first.")
 
-            labels = sorted(self.y_test.unique())
-            cm = confusion_matrix(self.y_test, self.y_pred, labels=labels)
+            labels = sorted(self.y.unique()) if self.y is not None else sorted(self.y_test.unique())
+            splits = [
+                ("Train", self.y_train, self.y_train_pred, "Blues"),
+                ("Test", self.y_test, self.y_test_pred, "YlOrRd"),
+            ]
+            matrices: dict[str, np.ndarray] = {}
 
-            print("--- Confusion Matrix ---")
-            print(cm)
-            print("------------------------\n")
+            fig, axes = plt.subplots(1, 2, figsize=(14, 6))
+            for ax, (name, y_true, y_pred, cmap) in zip(axes, splits):
+                cm = confusion_matrix(y_true, y_pred, labels=labels)
+                matrices[name.lower()] = cm
 
-            plt.figure(figsize=(8, 6))
-            sns.heatmap(
-                cm,
-                annot=True,
-                fmt="d",
-                cmap="YlOrRd",
-                xticklabels=labels,
-                yticklabels=labels,
-            )
-            plt.title("VinoPredict — Wine Quality Confusion Matrix")
-            plt.xlabel("Predicted Quality")
-            plt.ylabel("Actual Quality")
+                print(f"--- {name} Confusion Matrix ---")
+                print(cm)
+                print("------------------------------\n")
+
+                sns.heatmap(
+                    cm,
+                    annot=True,
+                    fmt="d",
+                    cmap=cmap,
+                    xticklabels=labels,
+                    yticklabels=labels,
+                    ax=ax,
+                )
+                ax.set_title(f"VinoPredict — {name} Confusion Matrix")
+                ax.set_xlabel("Predicted Quality")
+                ax.set_ylabel("Actual Quality")
+
             plt.tight_layout()
             plt.savefig(self.heatmap_path, dpi=150)
             plt.close()
 
-            print(f"[Confusion Matrix] Saved heatmap to '{self.heatmap_path}'.")
-            return cm
+            print(f"[Confusion Matrix] Saved train & test heatmaps to '{self.heatmap_path}'.")
+            return matrices
         except Exception as exc:
             print(f"[Error - plot_confusion_matrix]: {exc}")
             raise
