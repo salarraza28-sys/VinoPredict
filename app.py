@@ -226,9 +226,84 @@ class VinoPredictWebApp:
             self.server.server_close()
 
 
+class VinoPredictWSGI:
+    """OOP WSGI application adapter so `gunicorn app:app` can serve VinoPredict."""
+
+    def __init__(self) -> None:
+        """Initialize the backing VinoPredictService."""
+        try:
+            self.service = VinoPredictService()
+        except Exception as exc:
+            raise RuntimeError(f"Failed to initialize VinoPredictWSGI: {exc}") from exc
+
+    @staticmethod
+    def _respond(start_response, status: str, content_type: str, body: bytes) -> list[bytes]:
+        """Build WSGI headers and return the response body."""
+        try:
+            headers = [
+                ("Content-Type", content_type),
+                ("Content-Length", str(len(body))),
+            ]
+            start_response(status, headers)
+            return [body]
+        except Exception as exc:
+            print(f"[Error - _respond]: {exc}")
+            raise
+
+    def __call__(self, environ: dict, start_response) -> list[bytes]:
+        """Handle incoming WSGI requests for /, /api/info, /api/heatmap, and /api/predict."""
+        try:
+            method = environ.get("REQUEST_METHOD", "GET").upper()
+            path = environ.get("PATH_INFO", "/")
+
+            if method == "GET":
+                if path == "/":
+                    return self._respond(
+                        start_response,
+                        "200 OK",
+                        "text/html; charset=utf-8",
+                        self.service.get_index_html(),
+                    )
+                if path == "/api/info":
+                    body = json.dumps(self.service.get_model_info()).encode("utf-8")
+                    return self._respond(start_response, "200 OK", "application/json; charset=utf-8", body)
+                if path == "/api/heatmap":
+                    return self._respond(
+                        start_response,
+                        "200 OK",
+                        "image/png",
+                        self.service.get_heatmap_bytes(),
+                    )
+                body = json.dumps({"error": "Endpoint not found."}).encode("utf-8")
+                return self._respond(start_response, "404 Not Found", "application/json; charset=utf-8", body)
+
+            if method == "POST" and path == "/api/predict":
+                content_length = int(environ.get("CONTENT_LENGTH") or 0)
+                raw_body = environ["wsgi.input"].read(content_length)
+                payload = json.loads(raw_body.decode("utf-8"))
+                result = self.service.predict(payload)
+                body = json.dumps(result).encode("utf-8")
+                return self._respond(start_response, "200 OK", "application/json; charset=utf-8", body)
+
+            body = json.dumps({"error": "Endpoint not found."}).encode("utf-8")
+            return self._respond(start_response, "404 Not Found", "application/json; charset=utf-8", body)
+        except ValueError as exc:
+            body = json.dumps({"error": str(exc)}).encode("utf-8")
+            return self._respond(start_response, "400 Bad Request", "application/json; charset=utf-8", body)
+        except Exception as exc:
+            body = json.dumps({"error": str(exc)}).encode("utf-8")
+            return self._respond(
+                start_response, "500 Internal Server Error", "application/json; charset=utf-8", body
+            )
+
+
+app = VinoPredictWSGI()
+
+
 if __name__ == "__main__":
     try:
-        app = VinoPredictWebApp()
-        app.run()
+        port = int(os.environ.get("PORT", 8000))
+        web_app = VinoPredictWebApp(host="0.0.0.0", port=port)
+        web_app.run()
     except Exception as error:
         print(f"Failed to start VinoPredictWebApp: {error}")
